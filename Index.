@@ -1,0 +1,162 @@
+<!DOCTYPE html>
+<html lang="ro">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Flappy Daniel cu muzică</title>
+<style>
+  body { margin: 0; overflow: hidden; background: #70c5ce; font-family: Arial, sans-serif; }
+  canvas { display: block; margin: 0 auto; background: #70c5ce; }
+  #info { position: fixed; bottom: 10px; width: 100%; text-align: center; color: white; font-size: 16px; font-weight: bold; text-shadow: 2px 2px 5px #000; }
+  #restartBtn {
+    position: fixed;
+    top: 50%;
+    left: 50%;
+    transform: translate(-50%, -50%);
+    font-size: 24px;
+    padding: 12px 24px;
+    background: rgba(255,255,255,0.9);
+    border: none;
+    border-radius: 8px;
+    cursor: pointer;
+    display: none;
+    z-index: 10;
+  }
+</style>
+</head>
+<body>
+<canvas id="gameCanvas" width="320" height="480"></canvas>
+<div id="info">Creat de Daniel</div>
+<button id="restartBtn">Restart</button>
+
+<audio id="bgMusic" loop>
+  <source src="https://cdn.pixabay.com/download/audio/2022/03/02/audio_07c3e91e22.mp3?filename=relaxing-nature-ambient-sound-6386.mp3" type="audio/mpeg">
+  Browserul tău nu suportă audio.
+</audio>
+
+<script>
+const canvas = document.getElementById('gameCanvas');
+const ctx = canvas.getContext('2d');
+const restartBtn = document.getElementById('restartBtn');
+const bgMusic = document.getElementById('bgMusic');
+
+const birdImg = new Image();
+birdImg.src = 'data:image/svg+xml;utf8,<svg xmlns="http://www.w3.org/2000/svg" width="34" height="24" viewBox="0 0 34 24"><path fill="%23FFCC00" d="M4 12c0 3 6 5 14 5s14-2 14-5-6-5-14-5S4 9 4 12z"/><circle cx="10" cy="12" r="3" fill="%23000"/></svg>';
+
+let bird = { x: 50, y: 150, width: 34, height: 24, velocity: 0, gravity: 0.5, lift: -8 };
+let pipes = [];
+let frameCount = 0;
+let score = 0;
+let gameOver = false;
+
+function resetGame() {
+  bird.y = 150;
+  bird.velocity = 0;
+  pipes = [];
+  frameCount = 0;
+  score = 0;
+  gameOver = false;
+  restartBtn.style.display = 'none';
+  if (bgMusic.paused) {
+    bgMusic.play().catch(()=>{}); // play but ignore promise error if user didn't interact yet
+  }
+}
+
+function playFlapSound() {
+  const context = new AudioContext();
+  const o = context.createOscillator();
+  const g = context.createGain();
+  o.type = 'square';
+  o.frequency.value = 600;
+  o.connect(g);
+  g.connect(context.destination);
+  o.start(0);
+  g.gain.exponentialRampToValueAtTime(0.00001, context.currentTime + 0.1);
+  o.stop(context.currentTime + 0.1);
+}
+
+canvas.addEventListener('touchstart', function(e) {
+  if (gameOver) return;
+  bird.velocity = bird.lift;
+  playFlapSound();
+  e.preventDefault();
+});
+
+// Buton Restart
+restartBtn.addEventListener('click', function() {
+  resetGame();
+});
+
+function update() {
+  if (!gameOver) {
+    bird.velocity += bird.gravity;
+    bird.y += bird.velocity;
+    if (bird.y + bird.height > canvas.height) {
+      bird.y = canvas.height - bird.height;
+      gameOver = true;
+      restartBtn.style.display = 'block';
+      bgMusic.pause();
+    }
+    if (bird.y < 0) {
+      bird.y = 0;
+      bird.velocity = 0;
+    }
+
+    if (frameCount % 90 === 0) {
+      let pipeHeight = 100 + Math.random() * 100;
+      pipes.push({ x: canvas.width, y: pipeHeight, width: 40, gap: 120 });
+    }
+    for (let i = pipes.length - 1; i >= 0; i--) {
+      pipes[i].x -= 2;
+      if (pipes[i].x + pipes[i].width < 0) {
+        pipes.splice(i, 1);
+        if (!gameOver) score++;
+      }
+    }
+
+    // Detectare coliziuni
+    for (let pipe of pipes) {
+      if (bird.x + bird.width > pipe.x && bird.x < pipe.x + pipe.width) {
+        if (bird.y < pipe.y - pipe.gap || bird.y + bird.height > pipe.y) {
+          gameOver = true;
+          restartBtn.style.display = 'block';
+          bgMusic.pause();
+        }
+      }
+    }
+
+    frameCount++;
+  }
+}
+
+function draw() {
+  ctx.fillStyle = '#70c5ce';
+  ctx.fillRect(0, 0, canvas.width, canvas.height);
+
+  // Țevi
+  ctx.fillStyle = 'green';
+  for (let pipe of pipes) {
+    ctx.fillRect(pipe.x, 0, pipe.width, pipe.y - pipe.gap);
+    ctx.fillRect(pipe.x, pipe.y, pipe.width, canvas.height - pipe.y);
+  }
+
+  // Pasăre
+  ctx.drawImage(birdImg, bird.x, bird.y, bird.width, bird.height);
+
+  // Scor
+  ctx.fillStyle = 'white';
+  ctx.font = '24px Arial';
+  ctx.fillText('Score: ' + score, 10, 30);
+}
+
+function loop() {
+  update();
+  draw();
+  requestAnimationFrame(loop);
+}
+
+resetGame();
+loop();
+</script>
+</body>
+</html>
